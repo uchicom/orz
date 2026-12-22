@@ -656,6 +656,10 @@ public class QueryWhere<T> {
         return query.selectCount();
     }
 
+    public <X> long selectDistinctCount(X x) {
+        return query.selectDistinctCount(x);
+    }
+
     public <X> List<ValueCount<X>> selectCount(X x) {
         return query.selectCount(x, false);
     }

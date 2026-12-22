@@ -319,6 +319,20 @@ public class SamplesTest {
     }
 
     @Test
+    public void testDistinctCount() {
+        Product p = new Product();
+        assertEquals(5, db.from(p).selectDistinctCount(p.category));
+        assertEquals(1, db.from(p).where(p.category).is("Condiments").selectDistinctCount(p.category));
+    }
+
+    @Test
+    public void testFunctionDistinctCount() {
+        Product p = new Product();
+        List<Long> list = db.from(p).select(distinctCount(p.category));
+        assertEquals(5L, list.get(0).longValue());
+    }
+
+    @Test
     public void testComplexObject() {
         ComplexObject co = new ComplexObject();
         String sql = db.from(co).where(co.id).is(1).and(co.amount).is(1L).and(co.birthday)

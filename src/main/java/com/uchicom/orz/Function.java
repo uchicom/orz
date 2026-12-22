@@ -66,6 +66,16 @@ public class Function implements Token {
         return Db.registerToken(Utils.newObject(Long.class), new Function("COUNT", x));
     }
 
+    public static Long distinctCount(Object x) {
+        return Db.registerToken(Utils.newObject(Long.class), new Function("COUNT", x) {
+            public <T> void appendSQL(SQLStatement stat, Query<T> query) {
+                stat.appendSQL("COUNT(DISTINCT ");
+                query.appendSQL(stat, null, x[0]);
+                stat.appendSQL(")");
+            }
+        });
+    }
+
     public static Boolean isNull(Object x) {
         return Db.registerToken(Utils.newObject(Boolean.class), new Function("", x) {
             public <T> void appendSQL(SQLStatement stat, Query<T> query) {
