@@ -121,6 +121,30 @@ public class Query<T> {
         }
     }
 
+    public <X> long selectDistinctCount(X x) {
+        SelectColumn<T> col = getColumnByReference(x);
+        if (col == null) {
+            col = getColumnByReference(getPrimitiveAliasByValue(x));
+        }
+        if (col == null) {
+            throw new IciqlException("Unmapped column reference!");
+        }
+        SQLStatement stat = getSelectStatement(false);
+        stat.appendSQL("COUNT(DISTINCT ");
+        col.appendSQL(stat);
+        stat.appendSQL(") ");
+        appendFromWhere(stat);
+        ResultSet rs = stat.executeQuery();
+        try {
+            rs.next();
+            return rs.getLong(1);
+        } catch (SQLException e) {
+            throw IciqlException.fromSQL(stat.getSQL(), e);
+        } finally {
+            JdbcUtils.closeSilently(rs, true);
+        }
+    }
+
     public <X> List<ValueCount<X>> selectCount(X x) {
         return selectCount(x, false);
     }
