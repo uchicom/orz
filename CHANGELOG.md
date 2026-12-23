@@ -6,7 +6,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 #### Added
 
-- `selectDistinctCount` and `Function.distinctCount` for `COUNT(DISTINCT column)` #45
+- `selectCountDistinct` and `Function.countDistinct` for `COUNT(DISTINCT column)` #45
 
 #### Removed
 

@@ -121,7 +121,7 @@ public class Query<T> {
         }
     }
 
-    public <X> long selectDistinctCount(X x) {
+    public <X> long selectCountDistinct(X x) {
         SelectColumn<T> col = getColumnByReference(x);
         if (col == null) {
             col = getColumnByReference(getPrimitiveAliasByValue(x));
