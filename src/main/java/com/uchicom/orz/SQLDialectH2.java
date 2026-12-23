@@ -154,4 +154,14 @@ public class SQLDialectH2 extends SQLDialectDefault {
         stat.appendSQL(")");
     }
 
+    @Override
+    public void appendForUpdate(SQLStatement stat, LockWait lockWait) {
+        // before 2.2, NOWAIT is ignored or rejected and SKIP LOCKED is a syntax error
+        boolean hasLockOptions = databaseMajorVersion > 2
+                || (databaseMajorVersion == 2 && databaseMinorVersion >= 2);
+        if (lockWait != LockWait.WAIT && !hasLockOptions) {
+            super.appendForUpdate(stat, lockWait);
+        }
+        appendForUpdateClause(stat, lockWait);
+    }
 }

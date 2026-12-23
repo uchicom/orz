@@ -103,4 +103,13 @@ public class SQLDialectDerby extends SQLDialectDefault {
         throw new IciqlException("{0} does not support bitwise operator XOR", databaseName);
     }
 
+    @Override
+    public void appendForUpdate(SQLStatement stat, LockWait lockWait) {
+        if (lockWait != LockWait.WAIT) {
+            // Derby has no such option
+            super.appendForUpdate(stat, lockWait);
+        }
+        // without RS, the lock is not kept at the READ COMMITTED isolation level
+        stat.appendSQL(" FOR UPDATE WITH RS");
+    }
 }

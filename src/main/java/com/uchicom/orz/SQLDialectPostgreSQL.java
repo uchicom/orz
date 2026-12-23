@@ -166,4 +166,9 @@ public class SQLDialectPostgreSQL extends SQLDialectDefault {
         stat.appendSQL(" # ");
         query.appendSQL(stat, x, y);
     }
+
+    @Override
+    public void appendForUpdate(SQLStatement stat, LockWait lockWait) {
+        appendForUpdateClause(stat, lockWait);
+    }
 }

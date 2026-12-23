@@ -93,4 +93,9 @@ public class SQLDialectMySQL extends SQLDialectDefault {
         }
         stat.setSQL(buff.toString());
     }
+
+    @Override
+    public void appendForUpdate(SQLStatement stat, LockWait lockWait) {
+        appendForUpdateClause(stat, lockWait);
+    }
 }

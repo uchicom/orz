@@ -470,6 +470,22 @@ public class SQLDialectDefault implements SQLDialect {
         }
     }
 
+    /**
+     * Appends "FOR UPDATE [NOWAIT | SKIP LOCKED]", for the dialects which share
+     * this syntax.
+     *
+     * @param stat     the statement
+     * @param lockWait what to do with rows locked by another transaction
+     */
+    protected void appendForUpdateClause(SQLStatement stat, LockWait lockWait) {
+        stat.appendSQL(" FOR UPDATE");
+        if (lockWait == LockWait.NOWAIT) {
+            stat.appendSQL(" NOWAIT");
+        } else if (lockWait == LockWait.SKIP_LOCKED) {
+            stat.appendSQL(" SKIP LOCKED");
+        }
+    }
+
     @Override
     public void registerAdapter(DataTypeAdapter<?> typeAdapter) {
         typeAdapters.put((Class<? extends DataTypeAdapter<?>>) typeAdapter.getClass(), typeAdapter);

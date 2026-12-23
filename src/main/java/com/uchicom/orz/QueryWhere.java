@@ -381,8 +381,15 @@ public class QueryWhere<T> {
     }
 
     public <X, Z> X selectFirst(Z x) {
-        List<X> list = query.select(x);
-        return list.isEmpty() ? null : list.get(0);
+        return query.selectFirst(x);
+    }
+
+    public <X, Z> List<X> selectForUpdate(LockWait lockWait, Z x) {
+        return query.selectForUpdate(lockWait, x);
+    }
+
+    public <X, Z> X selectFirstForUpdate(LockWait lockWait, Z x) {
+        return query.selectFirstForUpdate(lockWait, x);
     }
 
     public List<T> select() {
@@ -390,8 +397,15 @@ public class QueryWhere<T> {
     }
 
     public T selectFirst() {
-        List<T> list = select();
-        return list.isEmpty() ? null : list.get(0);
+        return query.selectFirst();
+    }
+
+    public List<T> selectForUpdate(LockWait lockWait) {
+        return query.selectForUpdate(lockWait);
+    }
+
+    public T selectFirstForUpdate(LockWait lockWait) {
+        return query.selectFirstForUpdate(lockWait);
     }
 
     public List<T> selectDistinct() {
