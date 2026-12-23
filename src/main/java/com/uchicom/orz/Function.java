@@ -66,7 +66,7 @@ public class Function implements Token {
         return Db.registerToken(Utils.newObject(Long.class), new Function("COUNT", x));
     }
 
-    public static Long distinctCount(Object x) {
+    public static Long countDistinct(Object x) {
         return Db.registerToken(Utils.newObject(Long.class), new Function("COUNT", x) {
             public <T> void appendSQL(SQLStatement stat, Query<T> query) {
                 stat.appendSQL("COUNT(DISTINCT ");

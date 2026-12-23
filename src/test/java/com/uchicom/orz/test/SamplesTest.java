@@ -319,16 +319,16 @@ public class SamplesTest {
     }
 
     @Test
-    public void testDistinctCount() {
+    public void testCountDistinct() {
         Product p = new Product();
-        assertEquals(5, db.from(p).selectDistinctCount(p.category));
-        assertEquals(1, db.from(p).where(p.category).is("Condiments").selectDistinctCount(p.category));
+        assertEquals(5, db.from(p).selectCountDistinct(p.category));
+        assertEquals(1, db.from(p).where(p.category).is("Condiments").selectCountDistinct(p.category));
     }
 
     @Test
-    public void testFunctionDistinctCount() {
+    public void testFunctionCountDistinct() {
         Product p = new Product();
-        List<Long> list = db.from(p).select(distinctCount(p.category));
+        List<Long> list = db.from(p).select(countDistinct(p.category));
         assertEquals(5L, list.get(0).longValue());
     }
 
