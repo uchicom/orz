@@ -37,6 +37,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * This class represents a query.
@@ -196,21 +197,75 @@ public class Query<T> {
     }
 
     public List<T> select() {
-        return select(false);
+        return select(false, null);
+    }
+
+    /**
+     * Selects the rows and locks them until the current transaction ends
+     * (pessimistic lock). Auto-commit must be disabled.
+     *
+     * @param lockWait what to do with rows locked by another transaction
+     * @return the selected rows
+     * @throws IciqlException if the dialect does not support the row locking, or
+     *                        auto-commit is enabled
+     */
+    public List<T> selectForUpdate(LockWait lockWait) {
+        return select(false, requireLockWait(lockWait));
     }
 
     public T selectFirst() {
-        List<T> list = limit(1).select(false);
-        return list.isEmpty() ? null : list.get(0);
+        return first(this::select);
+    }
+
+    /**
+     * Selects the first row and locks it until the current transaction ends.
+     *
+     * @param lockWait what to do with rows locked by another transaction
+     * @return the first row, or null if there is no such row
+     * @throws IciqlException if the dialect does not support the row locking, or
+     *                        auto-commit is enabled
+     * @see #selectForUpdate(LockWait)
+     */
+    public T selectFirstForUpdate(LockWait lockWait) {
+        return first(() -> selectForUpdate(lockWait));
+    }
+
+    /**
+     * Runs the select with limit 1 and then restores the limit, so that the query
+     * can be reused.
+     */
+    private <R> R first(Supplier<List<R>> select) {
+        long previousLimit = limit;
+        limit = 1;
+        try {
+            List<R> list = select.get();
+            return list.isEmpty() ? null : list.get(0);
+        } finally {
+            limit = previousLimit;
+        }
     }
 
     public List<T> selectDistinct() {
-        return select(true);
+        return select(true, null);
     }
 
     public <X, Z> X selectFirst(Z x) {
-        List<X> list = limit(1).select(x);
-        return list.isEmpty() ? null : list.get(0);
+        return first(() -> select(x));
+    }
+
+    /**
+     * Selects the first row as the specified column or object, and locks it until
+     * the current transaction ends.
+     *
+     * @param lockWait what to do with rows locked by another transaction
+     * @param x        the column or object to select into
+     * @return the first result, or null if there is no such row
+     * @throws IciqlException if the dialect does not support the row locking, or
+     *                        auto-commit is enabled
+     * @see #selectForUpdate(LockWait)
+     */
+    public <X, Z> X selectFirstForUpdate(LockWait lockWait, Z x) {
+        return first(() -> selectForUpdate(lockWait, x));
     }
 
     public <X> void createView(Class<X> viewClass) {
@@ -331,7 +386,7 @@ public class Query<T> {
         return stat.toSQL();
     }
 
-    private List<T> select(boolean distinct) {
+    private List<T> select(boolean distinct, LockWait lockWait) {
         List<T> result = Utils.newArrayList();
         TableDefinition<T> def = from.getAliasDefinition();
         SQLStatement stat = getSelectStatement(distinct);
@@ -340,7 +395,7 @@ public class Query<T> {
         } else {
             def.appendSelectList(stat);
         }
-        appendFromWhere(stat);
+        appendFromWhere(stat, true, lockWait);
         ResultSet rs = stat.executeQuery();
         try {
             // SQLite returns pre-closed ResultSets for query results with 0 rows
@@ -473,19 +528,34 @@ public class Query<T> {
     }
 
     public <X, Z> List<X> selectDistinct(Z x) {
-        return select(x, true);
+        return select(x, true, null);
     }
 
     public <X, Z> List<X> select(Z x) {
-        return select(x, false);
+        return select(x, false, null);
+    }
+
+    /**
+     * Selects the column or object and locks the rows until the current
+     * transaction ends.
+     *
+     * @param lockWait what to do with rows locked by another transaction
+     * @param x        the column or object to select into
+     * @return the results
+     * @throws IciqlException if the dialect does not support the row locking, or
+     *                        auto-commit is enabled
+     * @see #selectForUpdate(LockWait)
+     */
+    public <X, Z> List<X> selectForUpdate(LockWait lockWait, Z x) {
+        return select(x, false, requireLockWait(lockWait));
     }
 
     @SuppressWarnings("unchecked")
-    private <X, Z> List<X> select(Z x, boolean distinct) {
+    private <X, Z> List<X> select(Z x, boolean distinct, LockWait lockWait) {
         Class<?> clazz = x.getClass();
         if (Db.isToken(x)) {
             // selecting a function
-            return selectFunction((X) x, distinct);
+            return selectFunction((X) x, distinct, lockWait);
         } else {
             // selecting a column
             SelectColumn<T> col = getColumnByReference(x);
@@ -493,7 +563,7 @@ public class Query<T> {
                 col = getColumnByReference(getPrimitiveAliasByValue(x));
             }
             if (col != null) {
-                return (List<X>) selectColumn(col, clazz, distinct);
+                return (List<X>) selectColumn(col, clazz, distinct, lockWait);
             }
         }
 
@@ -503,15 +573,15 @@ public class Query<T> {
             // anonymous inner class
             clazz = clazz.getSuperclass();
         }
-        return select((Class<X>) clazz, (X) x, distinct);
+        return select((Class<X>) clazz, (X) x, distinct, lockWait);
     }
 
-    private <X> List<X> select(Class<X> clazz, X x, boolean distinct) {
+    private <X> List<X> select(Class<X> clazz, X x, boolean distinct, LockWait lockWait) {
         List<X> result = Utils.newArrayList();
         TableDefinition<X> def = db.define(clazz);
         SQLStatement stat = getSelectStatement(distinct);
         def.appendSelectList(stat, this, x);
-        appendFromWhere(stat);
+        appendFromWhere(stat, true, lockWait);
         ResultSet rs = stat.executeQuery();
         try {
             // SQLite returns pre-closed ResultSets for query results with 0 rows
@@ -532,10 +602,10 @@ public class Query<T> {
     }
 
     @SuppressWarnings("unchecked")
-    private <X> List<X> selectFunction(X x, boolean distinct) {
+    private <X> List<X> selectFunction(X x, boolean distinct, LockWait lockWait) {
         SQLStatement stat = getSelectStatement(distinct);
         appendSQL(stat, null, x);
-        appendFromWhere(stat);
+        appendFromWhere(stat, true, lockWait);
         ResultSet rs = stat.executeQuery();
         List<X> result = Utils.newArrayList();
         try {
@@ -555,10 +625,11 @@ public class Query<T> {
     }
 
     @SuppressWarnings("unchecked")
-    private <X> List<X> selectColumn(SelectColumn<T> col, Class<X> clazz, boolean distinct) {
+    private <X> List<X> selectColumn(SelectColumn<T> col, Class<X> clazz, boolean distinct,
+                                     LockWait lockWait) {
         SQLStatement stat = getSelectStatement(distinct);
         col.appendSQL(stat);
-        appendFromWhere(stat);
+        appendFromWhere(stat, true, lockWait);
         ResultSet rs = stat.executeQuery();
         List<X> result = Utils.newArrayList();
         Class<? extends DataTypeAdapter<?>> typeAdapter = col.getFieldDefinition().typeAdapter;
@@ -1132,6 +1203,10 @@ public class Query<T> {
     }
 
     void appendFromWhere(SQLStatement stat, boolean log) {
+        appendFromWhere(stat, log, null);
+    }
+
+    private void appendFromWhere(SQLStatement stat, boolean log, LockWait lockWait) {
         stat.appendSQL(" FROM ");
         from.appendSQL(stat);
         for (SelectTable<T> join : joins) {
@@ -1161,8 +1236,32 @@ public class Query<T> {
             }
         }
         db.getDialect().appendLimitOffset(stat, limit, offset);
+        if (lockWait != null) {
+            db.getDialect().appendForUpdate(stat, lockWait);
+            checkTransaction();
+        }
         if (log) {
             IciqlLogger.select(stat.getSQL());
+        }
+    }
+
+    private static LockWait requireLockWait(LockWait lockWait) {
+        if (lockWait == null) {
+            throw new IciqlException("LockWait must not be null!");
+        }
+        return lockWait;
+    }
+
+    /**
+     * Row locks are released at once while auto-commit is enabled.
+     */
+    private void checkTransaction() {
+        try {
+            if (db.getConnection().getAutoCommit()) {
+                throw new IciqlException("FOR UPDATE requires auto-commit to be disabled!");
+            }
+        } catch (SQLException e) {
+            throw new IciqlException(e);
         }
     }
 

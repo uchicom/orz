@@ -2,6 +2,16 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+### [0.0.4] - Unreleased
+
+#### Added
+
+- `selectForUpdate` and `selectFirstForUpdate` for pessimistic row locking (H2, Derby, MySQL, PostgreSQL). The first argument is a `LockWait`: `WAIT`, or `NOWAIT` / `SKIP_LOCKED` (H2 2.2 or later, MySQL and PostgreSQL only). Unsupported dialects or options, and calls while auto-commit is enabled, throw `IciqlException` #44
+
+#### Fixed
+
+- `selectFirst` after `where(...)` now limits the query to one row, and `selectFirst` no longer leaves `limit 1` on the query #44
+
 ### [0.0.3] - Unreleased
 
 #### Added

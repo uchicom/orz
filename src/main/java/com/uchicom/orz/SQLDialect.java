@@ -180,6 +180,19 @@ public interface SQLDialect {
     void appendLimitOffset(SQLStatement stat, long limit, long offset);
 
     /**
+     * Append the row locking clause (e.g. "FOR UPDATE") to the SQL statement.
+     * Dialects of databases which can lock the selected rows override this.
+     *
+     * @param stat     the statement
+     * @param lockWait what to do with rows locked by another transaction
+     * @throws IciqlException if the dialect does not support the row locking
+     */
+    default void appendForUpdate(SQLStatement stat, LockWait lockWait) {
+        throw new IciqlException("{0} does not support FOR UPDATE with {1}!",
+                getClass().getSimpleName(), lockWait);
+    }
+
+    /**
      * Returns the preferred DATETIME class for the database.
      * <p>
      * Either java.util.Date or java.sql.Timestamp
