@@ -116,13 +116,23 @@ public class ForUpdateTest {
         Product p = new Product();
         QueryWhere<Product> where = db.from(p).where(p.category).is("Condiments");
         where.selectFirst();
-        where.selectFirst(p.productName);
-        where.selectFirstForUpdate(LockWait.WAIT);
-        where.selectFirstForUpdate(LockWait.WAIT, p.productName);
-        assertEquals(5, where.select().size());
+        assertTrue(where.getSQL(), isLimitedToOneRow(where.getSQL()));
+        assertEquals(1, where.select().size());
 
-        where.limit(3).selectFirst();
-        assertEquals(3, where.select().size());
+        // specify the limit again to change it
+        assertEquals(3, where.limit(3).select().size());
+        where.selectFirst(p.productName);
+        assertEquals(1, where.select().size());
+        assertEquals(5, where.limit(0).select().size());
+
+        where.selectFirstForUpdate(LockWait.WAIT);
+        assertEquals(1, where.select().size());
+        where.limit(0).selectFirstForUpdate(LockWait.WAIT, p.productName);
+        assertEquals(1, where.select().size());
+    }
+
+    private static boolean isLimitedToOneRow(String sql) {
+        return sql.endsWith(" LIMIT 1") || sql.endsWith(" FETCH NEXT 1 ROW ONLY");
     }
 
     @Test
@@ -142,7 +152,7 @@ public class ForUpdateTest {
         for (int i = 0; i < 2; i++) {
             String statement = statements.poll(10, TimeUnit.SECONDS);
             assertNotNull("the statement is not logged", statement);
-            assertTrue(statement, statement.endsWith(" LIMIT 1") || statement.endsWith(" FETCH NEXT 1 ROW ONLY"));
+            assertTrue(statement, isLimitedToOneRow(statement));
         }
     }
 
