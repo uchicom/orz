@@ -2,7 +2,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-### [0.0.4] - Unreleased
+### [0.0.6] - Unreleased
+
+#### Changed
+
+- `selectFirst` and `selectFirstForUpdate` keep the limit of 1 on the query, so that `getSQL` includes it. Call `limit` again before reusing the query (`limit(0)` removes the limit) #50
+
+### [0.0.5] - Unreleased
 
 #### Added
 

@@ -23,6 +23,8 @@ import com.uchicom.orz.Db;
 import com.uchicom.orz.Filter;
 import com.uchicom.orz.Iciql.IQColumn;
 import com.uchicom.orz.IciqlException;
+import com.uchicom.orz.Query;
+import com.uchicom.orz.QueryWhere;
 import com.uchicom.orz.test.models.ComplexObject;
 import com.uchicom.orz.test.models.Customer;
 import com.uchicom.orz.test.models.Order;
@@ -316,6 +318,35 @@ public class SamplesTest {
     public void testCount() {
         long count = db.from(new Product()).selectCount();
         assertEquals(10, count);
+    }
+
+    @Test
+    public void testSelectFirstGetSQL() {
+        Product p = new Product();
+
+        Query<Product> query = db.from(p);
+        query.selectFirst();
+        assertLimitedToOneRow(query.getSQL());
+
+        query = db.from(p).orderBy(p.productName);
+        query.selectFirst(p.productName);
+        assertLimitedToOneRow(query.getSQL());
+
+        QueryWhere<Product> where = db.from(p).where(p.category).is("Condiments");
+        where.selectFirst();
+        assertLimitedToOneRow(where.getSQL());
+        where.limit(3).selectFirst(p.productName);
+        assertLimitedToOneRow(where.getSQL());
+
+        // the limit is replaced, not stacked
+        assertEquals(3, where.limit(3).select().size());
+        assertTrue(where.getSQL(), where.getSQL().endsWith(" LIMIT 3")
+                || where.getSQL().endsWith(" FETCH NEXT 3 ROWS ONLY"));
+    }
+
+    private void assertLimitedToOneRow(String sql) {
+        // Derby uses FETCH NEXT instead of LIMIT
+        assertTrue(sql, sql.endsWith(" LIMIT 1") || sql.endsWith(" FETCH NEXT 1 ROW ONLY"));
     }
 
     @Test

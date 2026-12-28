@@ -37,7 +37,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * This class represents a query.
@@ -213,8 +212,15 @@ public class Query<T> {
         return select(false, requireLockWait(lockWait));
     }
 
+    /**
+     * Selects the first row. The query keeps the limit of 1; call limit() again to
+     * change it (limit(0) removes it).
+     *
+     * @return the first row, or null if there is no matching row
+     */
     public T selectFirst() {
-        return first(this::select);
+        List<T> list = limit(1).select();
+        return list.isEmpty() ? null : list.get(0);
     }
 
     /**
@@ -227,22 +233,8 @@ public class Query<T> {
      * @see #selectForUpdate(LockWait)
      */
     public T selectFirstForUpdate(LockWait lockWait) {
-        return first(() -> selectForUpdate(lockWait));
-    }
-
-    /**
-     * Runs the select with limit 1 and then restores the limit, so that the query
-     * can be reused.
-     */
-    private <R> R first(Supplier<List<R>> select) {
-        long previousLimit = limit;
-        limit = 1;
-        try {
-            List<R> list = select.get();
-            return list.isEmpty() ? null : list.get(0);
-        } finally {
-            limit = previousLimit;
-        }
+        List<T> list = limit(1).selectForUpdate(lockWait);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     public List<T> selectDistinct() {
@@ -250,7 +242,8 @@ public class Query<T> {
     }
 
     public <X, Z> X selectFirst(Z x) {
-        return first(() -> select(x));
+        List<X> list = limit(1).select(x);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     /**
@@ -265,7 +258,8 @@ public class Query<T> {
      * @see #selectForUpdate(LockWait)
      */
     public <X, Z> X selectFirstForUpdate(LockWait lockWait, Z x) {
-        return first(() -> selectForUpdate(lockWait, x));
+        List<X> list = limit(1).selectForUpdate(lockWait, x);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     public <X> void createView(Class<X> viewClass) {
