@@ -1,4 +1,5 @@
 {
   "git.autofetch": true,
-  "git.branchPrefix": "uchicom/"
+  "git.branchPrefix": "uchicom/",
+  "githubPullRequests.remotes": ["origin"]
 }
