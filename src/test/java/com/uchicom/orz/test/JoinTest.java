@@ -23,6 +23,7 @@ import com.uchicom.orz.NestedConditions;
 import com.uchicom.orz.Iciql.IQColumn;
 import com.uchicom.orz.Iciql.IQTable;
 import com.uchicom.orz.Query;
+import com.uchicom.orz.QueryJoinChain;
 import com.uchicom.orz.QueryWhere;
 import org.junit.After;
 import org.junit.Before;
@@ -122,6 +123,55 @@ public class JoinTest {
         assertEquals(1, users.size());
         assertEquals(2, users.get(0).id);
         assertTrue(q.toSQL().contains("AND"));
+    }
+
+    @Test
+    public void testSelectFirstToSQLAcrossInstances() {
+        final UserId u = new UserId();
+        final UserNote n = new UserNote();
+
+        // selectFirst on the chain, SQL from the original query
+        Query<UserId> query = db.from(u);
+        query.innerJoin(n).on(u.id).is(n.userId).where(u.id).is(1).selectFirst();
+        assertLimitedToOneRow(query.toSQL());
+        assertLimitedToOneRow(query.getSQL());
+
+        // selectFirst on the original query, SQL from the chain
+        query = db.from(u);
+        QueryJoinChain<UserId> chain = query.innerJoin(n).on(u.id).is(n.userId);
+        query.selectFirst();
+        assertLimitedToOneRow(chain.toSQL());
+        assertLimitedToOneRow(chain.getSQL());
+    }
+
+    @Test
+    public void testOffsetAcrossInstances() {
+        final UserId u = new UserId();
+        final UserNote n = new UserNote();
+
+        Query<UserId> query = db.from(u);
+        QueryJoinChain<UserId> chain = query.innerJoin(n).on(u.id).is(n.userId);
+        chain.limit(2).offset(1);
+        assertEquals(query.toSQL(), chain.toSQL());
+        assertEquals(2, query.select().size());
+    }
+
+    @Test
+    public void testConditionDepthAcrossInstances() {
+        final UserId u = new UserId();
+        final UserNote n = new UserNote();
+
+        // open on the chain, close through the original query
+        Query<UserId> query = db.from(u);
+        QueryWhere<UserId> where = query.innerJoin(n).on(u.id).is(n.userId)
+                .where(u.id).is(1).andOpen();
+        query.where(u.id).is(1).close();
+        assertEquals(3, where.select().size());
+    }
+
+    private void assertLimitedToOneRow(String sql) {
+        // Derby uses FETCH NEXT instead of LIMIT
+        assertTrue(sql, sql.endsWith(" LIMIT 1") || sql.endsWith(" FETCH NEXT 1 ROW ONLY"));
     }
 
     @Test
