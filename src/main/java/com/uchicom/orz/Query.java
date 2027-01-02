@@ -50,34 +50,41 @@ public class Query<T> {
     private SelectTable<T> from;
     private ArrayList<Token> conditions = Utils.newArrayList();
     private ArrayList<UpdateColumn> updateColumnDeclarations = Utils.newArrayList();
-    private int conditionDepth = 0;
     private ArrayList<SelectTable<T>> joins = Utils.newArrayList();
     private final IdentityHashMap<Object, SelectColumn<T>> aliasMap;
     private final HashMap<Class<?>, Integer> enumUsage;
     private ArrayList<OrderExpression<T>> orderByList = Utils.newArrayList();
     private ArrayList<Object> groupByExpressions = Utils.newArrayList();
-    private long limit;
-    private long offset;
+    private final State state;
+
+    /**
+     * The mutable values shared by the instances which represent the same query
+     * (see QueryJoinChain).
+     */
+    private static final class State {
+        private int conditionDepth;
+        private long limit;
+        private long offset;
+    }
 
     Query(Query<T> q) {
         this.db = q.db;
         this.from = q.from;
         this.conditions = q.conditions;
         this.updateColumnDeclarations = q.updateColumnDeclarations;
-        this.conditionDepth = q.conditionDepth;
         this.joins = q.joins;
         this.aliasMap = q.aliasMap;
         this.enumUsage = q.enumUsage;
         this.orderByList = q.orderByList;
         this.groupByExpressions = q.groupByExpressions;
-        this.limit = q.limit;
-        this.offset = q.offset;
+        this.state = q.state;
     }
 
     private Query(Db db) {
         this.db = db;
         this.aliasMap = Utils.newIdentityHashMap();
         this.enumUsage = new HashMap<>();
+        this.state = new State();
     }
 
     /**
@@ -841,12 +848,12 @@ public class Query<T> {
      */
 
     public Query<T> limit(long limit) {
-        this.limit = limit;
+        state.limit = limit;
         return this;
     }
 
     public Query<T> offset(long offset) {
-        this.offset = offset;
+        state.offset = offset;
         return this;
     }
 
@@ -1141,10 +1148,10 @@ public class Query<T> {
 
     void addConditionToken(Token condition) {
         if (condition == ConditionOpenClose.OPEN) {
-            conditionDepth++;
+            state.conditionDepth++;
         } else if (condition == ConditionOpenClose.CLOSE) {
-            conditionDepth--;
-            if (conditionDepth < 0) {
+            state.conditionDepth--;
+            if (state.conditionDepth < 0) {
                 throw new IciqlException("unmatch condition open-close count");
             }
         }
@@ -1162,7 +1169,7 @@ public class Query<T> {
     }
 
     void appendWhere(SQLStatement stat) {
-        if (conditionDepth != 0) {
+        if (state.conditionDepth != 0) {
             throw new IciqlException("unmatch condition open-close count");
         }
         if (!conditions.isEmpty()) {
@@ -1229,7 +1236,7 @@ public class Query<T> {
                 stat.appendSQL(" ");
             }
         }
-        db.getDialect().appendLimitOffset(stat, limit, offset);
+        db.getDialect().appendLimitOffset(stat, state.limit, state.offset);
         if (lockWait != null) {
             db.getDialect().appendForUpdate(stat, lockWait);
             checkTransaction();

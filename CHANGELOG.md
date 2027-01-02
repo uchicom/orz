@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+### [0.0.7] - Unreleased
+
+#### Fixed
+
+- `limit`, `offset` and the depth of `andOpen` / `close` are now shared between a joined query and the query it was built from, so that `toSQL` and `getSQL` return the same statement from either (e.g. `LIMIT 1` after `selectFirst`) #52
+
 ### [0.0.6] - Unreleased
 
 #### Changed
